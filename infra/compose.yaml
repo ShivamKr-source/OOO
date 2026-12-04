@@ -1,0 +1,85 @@
+name: field-atlas
+
+services:
+  db:
+    image: postgis/postgis:17-3.7
+    platform: linux/amd64
+    environment:
+      POSTGRES_USER: field_atlas
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run npm run dev:env}
+      POSTGRES_DB: field_atlas
+    ports:
+      - "127.0.0.1:54329:5432"
+    volumes:
+      - database:/var/lib/postgresql/data
+      - ./create-test-db.sql:/docker-entrypoint-initdb.d/20-test-db.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "field_atlas", "-d", "field_atlas"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  issuer:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.dev
+      target: issuer
+    environment:
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8081}
+      OIDC_AUDIENCE: ${OIDC_AUDIENCE:-field-atlas-api}
+      OIDC_FIXTURE_HOST: 0.0.0.0
+    ports:
+      - "${FIELD_ATLAS_BIND_IP:-127.0.0.1}:8081:8081"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8081/.well-known/openid-configuration').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  api:
+    build: &api-build
+      context: ..
+      dockerfile: infra/Dockerfile.dev
+      target: api
+    command:
+      - sh
+      - -ec
+      - |
+        node services/api/dist/scripts/migrate.js
+        node services/api/dist/scripts/seed.js
+        exec node services/api/dist/src/main.js
+    environment: &api-env
+      EMBED_RETENTION_WORKER: "false"
+      FIELD_ATLAS_MODERATORS: ${FIELD_ATLAS_MODERATORS:-}
+      TERRITORY_CLAIM_COOLDOWN_MINUTES: ${TERRITORY_CLAIM_COOLDOWN_MINUTES:-60}
+      DATABASE_URL: postgresql://field_atlas:${POSTGRES_PASSWORD:?run npm run dev:env}@db:5432/field_atlas
+      ENABLE_FIXTURES: "true"
+      FIELD_ATLAS_ENABLE_REAL_WORLD: ${FIELD_ATLAS_ENABLE_REAL_WORLD:-true}
+      FIELD_ATLAS_OVERPASS_URL: ${FIELD_ATLAS_OVERPASS_URL:-}
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8081}
+      OIDC_JWKS_URL: http://issuer:8081/jwks
+      OIDC_AUDIENCE: ${OIDC_AUDIENCE:-field-atlas-api}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
+      CHECKPOINT_KEY: ${CHECKPOINT_KEY:?run npm run dev:env}
+      CURSOR_SECRET: ${CURSOR_SECRET:?run npm run dev:env}
+    ports:
+      - "${FIELD_ATLAS_BIND_IP:-127.0.0.1}:3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      issuer:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/v1/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  worker:
+    build: *api-build
+    command: ["node", "services/api/dist/src/worker.js"]
+    environment: *api-env
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  database:

@@ -1,0 +1,21 @@
+{
+  "name": "field-atlas",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev:env": "node infra/create-local-env.mjs",
+    "dev:up": "npm run dev:env --silent && docker compose --env-file .env.local -f infra/compose.yaml up --build -d --wait",
+    "dev:down": "docker compose --env-file .env.local -f infra/compose.yaml down",
+    "dev:reset": "bash infra/reset-fixtures.sh",
+    "dev:logs": "docker compose --env-file .env.local -f infra/compose.yaml logs -f api issuer",
+    "fixtures:generate": "node tools/geodata/generate.mjs",
+    "test": "npm --prefix services/fixture-oidc test && npm --prefix services/api test && npm --prefix apps/web test",
+    "web:dev": "npm --prefix apps/web run dev",
+    "web:phone-preview": "npm --prefix services/api run build --silent && node infra/phone-preview.mjs",
+    "web:build": "npm --prefix apps/web run build:fixture",
+    "web:serve": "npm --prefix apps/web run preview"
+  }
+}

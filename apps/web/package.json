@@ -1,0 +1,32 @@
+{
+  "name": "@field-atlas/web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "VITE_FIELD_ATLAS_FIXTURE=true vite --host 127.0.0.1 --port 8080 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 8080 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "build:fixture": "VITE_FIELD_ATLAS_FIXTURE=true npm run build",
+    "test": "node --experimental-strip-types --test test/demo-walk.test.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "5.3.0",
+    "@fontsource-variable/fraunces": "5.3.0",
+    "lucide-react": "1.86.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
+    "typescript": "5.9.2",
+    "vite": "7.3.8"
+  }
+}
