@@ -29,7 +29,7 @@ function responseCode(code: string) {
   return (error: unknown) => error instanceof HttpException && (error.getResponse() as { code: string }).code === code;
 }
 
-async function isolatedDatabase(task: (database: Database) => Promise<void>) {
+async function isolatedDatabase(task: (database: Database, scopedUrl: string) => Promise<void>) {
   const control = new Database(databaseUrl!);
   const schema = `real_map_${randomUUID().replaceAll('-', '')}`;
   try {
@@ -40,7 +40,7 @@ async function isolatedDatabase(task: (database: Database) => Promise<void>) {
     const database = new Database(scoped.toString());
     try {
       await migrate(database);
-      await task(database);
+      await task(database, scoped.toString());
     } finally {
       await database.onApplicationShutdown();
       await control.pool.query(`DROP SCHEMA ${schema} CASCADE`);
@@ -64,7 +64,7 @@ test('real atlas is enabled in development and separately configured for product
 });
 
 test('coarse map imports expose only geometry inside the signed-in player’s confirmed real cells', { skip: !databaseUrl }, async () => {
-  await isolatedDatabase(async (database) => {
+  await isolatedDatabase(async (database, scopedUrl) => {
     await seed(database, fixtureDirectory);
     const config = readConfig({ ...environment, DATABASE_URL: databaseUrl });
     const first = explorer();
@@ -159,6 +159,18 @@ test('coarse map imports expose only geometry inside the signed-in player’s co
     }
     const replay = await atlas.ingest(first, live.sessionId, { ...binding, schemaVersion: 1, samples: nativeSamples });
     assert.deepEqual(replay.discoveries, []);
+
+    const reopenedDatabase = new Database(scopedUrl);
+    try {
+      await migrate(reopenedDatabase);
+      const reopened = new Atlas(reopenedDatabase, config, () => now);
+      const restored = await reopened.snapshot(first, REAL_WORLD_PILOT_ID, viewport, undefined);
+      assert.deepEqual(restored.cells, (await atlas.snapshot(first, REAL_WORLD_PILOT_ID, viewport, undefined)).cells);
+      assert.equal((await new Economy(reopenedDatabase, config, () => now).progress(first)).xp, 60);
+      assert.deepEqual((await reopened.snapshot(second, REAL_WORLD_PILOT_ID, viewport, undefined)).cells, []);
+    } finally {
+      await reopenedDatabase.onApplicationShutdown();
+    }
 
     const blocked = new Atlas(database, { ...config, enableRealWorld: false }, () => now);
     assert.equal((await blocked.pilots()).pilots.some(({ id }) => id === REAL_WORLD_PILOT_ID), false);

@@ -1,9 +1,10 @@
 const loopback = ['localhost', '127.0.0.1'].includes(location.hostname);
 
 export const isDemo = loopback && import.meta.env.VITE_FIELD_ATLAS_FIXTURE === 'true';
-const apiOrigin = (import.meta.env.VITE_FIELD_ATLAS_API ?? (isDemo ? 'http://localhost:3000' : location.origin)).replace(/\/$/, '');
-const issuer = (import.meta.env.VITE_FIELD_ATLAS_ISSUER ?? (isDemo ? 'http://localhost:8081' : '')).replace(/\/$/, '');
+const apiOrigin = (import.meta.env.VITE_FIELD_ATLAS_API || (isDemo ? 'http://localhost:3000' : location.origin)).replace(/\/$/, '');
+const issuer = import.meta.env.VITE_FIELD_ATLAS_ISSUER ?? (isDemo ? 'http://localhost:8081' : '');
 const clientId = import.meta.env.VITE_FIELD_ATLAS_CLIENT_ID ?? 'field-atlas-mobile';
+const audience = import.meta.env.VITE_FIELD_ATLAS_OIDC_AUDIENCE;
 export const isPhonePreview = import.meta.env.VITE_FIELD_ATLAS_PHONE_PREVIEW === 'true';
 const pendingKey = 'field-atlas-web-pkce';
 const sessionKey = 'field-atlas-web-session';
@@ -55,7 +56,7 @@ function safeEndpoint(value: string) {
 
 async function metadata() {
   if (!issuer) throw new Error('Set the Field Atlas sign-in provider before signing in.');
-  const response = await fetch(safeEndpoint(`${issuer}/.well-known/openid-configuration`), {
+  const response = await fetch(safeEndpoint(`${issuer.replace(/\/$/, '')}/.well-known/openid-configuration`), {
     cache: 'no-store', signal: AbortSignal.timeout(8000),
   });
   if (!response.ok) throw new Error('The sign-in service is unavailable.');
@@ -72,11 +73,13 @@ export async function signIn() {
   const redirect = `${location.origin}/`;
   sessionStorage.setItem(pendingKey, JSON.stringify({ verifier, state, redirect, hash: location.hash }));
   const url = new URL(settings.auth);
-  url.search = new URLSearchParams({
+  const params = new URLSearchParams({
     client_id: clientId, response_type: 'code', redirect_uri: redirect, scope: 'openid profile',
     state, code_challenge: challenge, code_challenge_method: 'S256',
-    prompt: isDemo || isPhonePreview ? 'login' : 'select_account',
-  }).toString();
+  });
+  if (audience) params.set('audience', audience);
+  if (isDemo || isPhonePreview) params.set('prompt', 'login');
+  url.search = params.toString();
   location.assign(url);
 }
 

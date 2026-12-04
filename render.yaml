@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: field-atlas-ooo
+    runtime: node
+    plan: free
+    branch: main
+    autoDeployTrigger: commit
+    buildCommand: npm --prefix services/api ci --include=dev && npm --prefix services/fixture-oidc ci && npm --prefix apps/web ci --include=dev && NODE_ENV=test npm test && npm run release:build
+    startCommand: npm run release:migrate && npm run release:start
+    healthCheckPath: /v1/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.23.0
+      - key: NODE_ENV
+        value: production
+      - key: FIELD_ATLAS_ENABLE_REAL_WORLD
+        value: 'true'
+      - key: DATABASE_URL
+        sync: false
+      - key: OIDC_ISSUER
+        sync: false
+      - key: OIDC_CLIENT_ID
+        sync: false
+      - key: OIDC_AUDIENCE
+        sync: false
+      - key: CHECKPOINT_KEY
+        generateValue: true
+      - key: CURSOR_SECRET
+        generateValue: true

@@ -23,6 +23,8 @@ Open [Field Atlas](http://localhost:8080/) and select **Sign in to explore → A
 
 For another developer or an AI agent, start with [AGENTS.md](AGENTS.md) and [the architecture handoff](docs/agent-handoff.md).
 
+To host the app on a stable HTTPS URL with automatic GitHub updates and persistent PostGIS, follow the [free phone pilot deployment guide](docs/deployment.md).
+
 ### Walk in the real world
 
 1. Sign in and open **Explore → Real world → Start real walk**. Select **Start and load nearby map** and allow location in your browser and operating system.
