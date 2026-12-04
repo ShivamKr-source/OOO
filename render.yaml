@@ -3,6 +3,7 @@ services:
     name: field-atlas-ooo
     runtime: node
     plan: free
+    region: singapore
     branch: main
     autoDeployTrigger: commit
     buildCommand: npm --prefix services/api ci --include=dev && npm --prefix services/fixture-oidc ci && npm --prefix apps/web ci --include=dev && NODE_ENV=test npm test && npm run release:build
